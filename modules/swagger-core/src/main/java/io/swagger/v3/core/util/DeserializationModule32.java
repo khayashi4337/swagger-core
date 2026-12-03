@@ -3,7 +3,7 @@ package io.swagger.v3.core.util;
 import tools.jackson.databind.BeanDescription;
 import tools.jackson.databind.DeserializationConfig;
 import tools.jackson.databind.ValueDeserializer;
-import tools.jackson.databind.deser.BeanDeserializerModifier;
+import tools.jackson.databind.deser.ValueDeserializerModifier;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Paths;
 import io.swagger.v3.oas.models.callbacks.Callback;
@@ -26,10 +26,10 @@ public class DeserializationModule32 extends DeserializationModule31 {
         // re-register ungated: the inherited 3.1 module registers a cookie-gated serializer
         this.addSerializer(Parameter.StyleEnum.class, new ParameterStyleSerializer(true));
 
-        this.setDeserializerModifier(new BeanDeserializerModifier()
+        this.setDeserializerModifier(new ValueDeserializerModifier()
         {
-            @Override public ValueDeserializer<?> modifyDeserializer(DeserializationConfig config, BeanDescription beanDesc, ValueDeserializer<?> deserializer) {
-                if (beanDesc.getBeanClass() == OpenAPI.class) {
+            @Override public ValueDeserializer<?> modifyDeserializer(DeserializationConfig config, BeanDescription.Supplier beanDescRef, ValueDeserializer<?> deserializer) {
+                if (beanDescRef.getBeanClass() == OpenAPI.class) {
                     return new OpenAPI32Deserializer(deserializer);
                 }
                 return deserializer;

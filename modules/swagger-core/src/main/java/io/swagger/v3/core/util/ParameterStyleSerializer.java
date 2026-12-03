@@ -6,7 +6,6 @@ import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ser.std.StdSerializer;
 import io.swagger.v3.oas.models.parameters.Parameter;
 
-import java.io.IOException;
 
 /**
  * Serializes {@link Parameter.StyleEnum} using its wire value, rejecting the
@@ -27,10 +26,9 @@ public class ParameterStyleSerializer extends StdSerializer<Parameter.StyleEnum>
     }
 
     @Override
-    public void serialize(Parameter.StyleEnum value, JsonGenerator gen, SerializationContext provider)
-            throws IOException {
+    public void serialize(Parameter.StyleEnum value, JsonGenerator gen, SerializationContext provider) {
         if (value == Parameter.StyleEnum.COOKIE && !allowCookie) {
-            throw new DatabindException(gen, "Parameter style 'cookie' requires OpenAPI 3.2");
+            throw DatabindException.from(gen, "Parameter style 'cookie' requires OpenAPI 3.2");
         }
         gen.writeString(value.toString());
     }
