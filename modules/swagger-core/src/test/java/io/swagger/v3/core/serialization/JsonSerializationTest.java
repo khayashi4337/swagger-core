@@ -8,13 +8,16 @@ import tools.jackson.dataformat.yaml.JacksonYAMLParseException;
 import tools.jackson.dataformat.yaml.YAMLFactory;
 import io.swagger.v3.core.matchers.SerializationMatchers;
 import io.swagger.v3.core.util.Json;
+import io.swagger.v3.core.util.Json31;
 import io.swagger.v3.core.util.ObjectMapperFactory;
 import io.swagger.v3.core.util.ResourceUtils;
 import io.swagger.v3.core.util.Yaml;
+import io.swagger.v3.core.util.Yaml31;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.servers.Server;
@@ -25,6 +28,8 @@ import java.util.Map;
 
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 
 public class JsonSerializationTest {
@@ -43,6 +48,46 @@ public class JsonSerializationTest {
 
         final PathItem path = rebuilt.getPaths().get("/health");
         assertEquals(path, expectedPath);
+    }
+
+    @Test
+    public void testQueryHttpMethodIsNotSerializedBeforeOpenAPI32() throws Exception {
+
+        Operation queryOperation = new Operation()
+                .operationId("searchPets")
+                .responses(new ApiResponses()
+                        .addApiResponse("200", new ApiResponse().description("ok")));
+
+        PathItem pathItem = new PathItem()
+                .get(new Operation().operationId("listPets"))
+                .query(queryOperation);
+        OpenAPI openAPI = new OpenAPI().path("/pets", pathItem);
+
+        // the model holds the operation ...
+        assertNotNull(openAPI.getPaths().get("/pets").getQuery());
+
+        // ... but "query" is a Path Item fixed field only as of OpenAPI 3.2, so neither the
+        // 3.0 nor the 3.1 mapper may emit it, while the other methods serialize as usual
+        for (String json : new String[]{
+                Json.mapper().writeValueAsString(openAPI),
+                Json31.mapper().writeValueAsString(openAPI)}) {
+            assertFalse(json.contains("\"query\""));
+            assertTrue(json.contains("\"listPets\""));
+            assertFalse(json.contains("\"searchPets\""));
+        }
+    }
+
+    @Test
+    public void testQueryHttpMethodIsNotDeserializedBeforeOpenAPI32() throws Exception {
+
+        String json = "{\"openapi\":\"3.0.1\",\"paths\":{\"/pets\":{"
+                + "\"get\":{\"operationId\":\"listPets\"},"
+                + "\"query\":{\"operationId\":\"searchPets\"}}}}";
+
+        PathItem pathItem = Json.mapper().readValue(json, OpenAPI.class).getPaths().get("/pets");
+
+        assertNotNull(pathItem.getGet());
+        assertNull(pathItem.getQuery());
     }
 
     @Test
@@ -109,6 +154,45 @@ public class JsonSerializationTest {
         OpenAPI deser = Yaml.mapper().readValue(yaml, OpenAPI.class);
         SerializationMatchers.assertEqualsToYaml(deser, yaml);
 
+    }
+
+    @Test
+    public void testSerializeNullConst31() throws Exception {
+        final String yaml = ResourceUtils.loadClassResource(getClass(), "specFiles/null-const-31.yaml");
+        OpenAPI deser = Yaml31.mapper().readValue(yaml, OpenAPI.class);
+
+        Schema<?> mySchema = deser.getComponents().getSchemas().get("MySchema");
+
+        // const: null on a scalar schema is distinguishable from "no const" via constSetFlag
+        Schema<?> msg = (Schema<?>) mySchema.getProperties().get("msg");
+        assertNull(msg.getConst());
+        assertTrue(msg.getConstSetFlag());
+
+        // a schema without const is unchanged
+        Schema<?> plain = (Schema<?>) mySchema.getProperties().get("plain");
+        assertNull(plain.getConst());
+        assertFalse(plain.getConstSetFlag());
+
+        // non-null const is preserved
+        Schema<?> code = (Schema<?>) mySchema.getProperties().get("code");
+        assertEquals(code.getConst(), 0);
+        assertTrue(code.getConstSetFlag());
+
+        // object const containing a null property is preserved as before
+        Object outerConst = mySchema.getConst();
+        assertTrue(outerConst instanceof Map);
+        assertEquals(((Map<?, ?>) outerConst).get("code"), 0);
+        assertTrue(((Map<?, ?>) outerConst).containsKey("msg"));
+        assertNull(((Map<?, ?>) outerConst).get("msg"));
+
+        // setting const explicitly to null programmatically also raises the flag
+        Schema<?> programmatic = new Schema<>();
+        programmatic.setConst(null);
+        assertNull(programmatic.getConst());
+        assertTrue(programmatic.getConstSetFlag());
+
+        // const: null is written back out
+        SerializationMatchers.assertEqualsToYaml31(deser, yaml);
     }
 
     @Test

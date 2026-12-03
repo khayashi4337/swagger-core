@@ -21,28 +21,44 @@ import io.swagger.v3.core.jackson.ExampleSerializer;
 import io.swagger.v3.core.jackson.Schema31Serializer;
 import io.swagger.v3.core.jackson.MediaTypeSerializer;
 import io.swagger.v3.core.jackson.SchemaSerializer;
+import io.swagger.v3.core.jackson.mixin.ApiResponse30Mixin;
 import io.swagger.v3.core.jackson.mixin.Components31Mixin;
+import io.swagger.v3.core.jackson.mixin.Components32Mixin;
 import io.swagger.v3.core.jackson.mixin.ComponentsMixin;
 import io.swagger.v3.core.jackson.mixin.DateSchemaMixin;
 import io.swagger.v3.core.jackson.mixin.Discriminator31Mixin;
+import io.swagger.v3.core.jackson.mixin.Discriminator32Mixin;
 import io.swagger.v3.core.jackson.mixin.DiscriminatorMixin;
+import io.swagger.v3.core.jackson.mixin.Encoding30Mixin;
+import io.swagger.v3.core.jackson.mixin.Example30Mixin;
 import io.swagger.v3.core.jackson.mixin.ExampleMixin;
 import io.swagger.v3.core.jackson.mixin.ExtensionsMixin;
 import io.swagger.v3.core.jackson.mixin.InfoMixin;
 import io.swagger.v3.core.jackson.mixin.LicenseMixin;
+import io.swagger.v3.core.jackson.mixin.MediaType30Mixin;
 import io.swagger.v3.core.jackson.mixin.MediaTypeMixin;
+import io.swagger.v3.core.jackson.mixin.OAuthFlow30Mixin;
+import io.swagger.v3.core.jackson.mixin.OAuthFlows30Mixin;
 import io.swagger.v3.core.jackson.mixin.OpenAPI31Mixin;
+import io.swagger.v3.core.jackson.mixin.OpenAPI32Mixin;
 import io.swagger.v3.core.jackson.mixin.OpenAPIMixin;
 import io.swagger.v3.core.jackson.mixin.OperationMixin;
+import io.swagger.v3.core.jackson.mixin.PathItem32Mixin;
+import io.swagger.v3.core.jackson.mixin.PathItemMixin;
 import io.swagger.v3.core.jackson.mixin.Schema31Mixin;
 import io.swagger.v3.core.jackson.mixin.SchemaConverterMixin;
 import io.swagger.v3.core.jackson.mixin.SchemaMixin;
+import io.swagger.v3.core.jackson.mixin.SecurityScheme30Mixin;
+import io.swagger.v3.core.jackson.mixin.Server30Mixin;
+import io.swagger.v3.core.jackson.mixin.Tag30Mixin;
+import io.swagger.v3.core.jackson.mixin.XML30Mixin;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.ExternalDocumentation;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.Paths;
+import io.swagger.v3.oas.models.SpecVersion;
 import io.swagger.v3.oas.models.callbacks.Callback;
 import io.swagger.v3.oas.models.examples.Example;
 import io.swagger.v3.oas.models.headers.Header;
@@ -243,22 +259,30 @@ public class ObjectMapperFactory {
     }
 
     public static ObjectMapper createJson(JsonFactory jsonFactory) {
-        return create(jsonFactory, false);
+        return create(jsonFactory, SpecVersion.V30);
     }
 
     public static ObjectMapper createJson() {
-        return create(null, false);
+        return create(null, SpecVersion.V30);
     }
 
     public static ObjectMapper createYaml(YAMLFactory yamlFactory) {
-        return create(yamlFactory, false);
+        return create(yamlFactory, SpecVersion.V30);
     }
 
     public static ObjectMapper createYaml() {
-        return createYaml(false);
+        return createYaml(SpecVersion.V30);
     }
 
+    /**
+     * @deprecated Use {@link #createYaml(SpecVersion)} instead
+     */
+    @Deprecated
     public static ObjectMapper createYaml(boolean openapi31) {
+        return createYaml(openapi31 ? SpecVersion.V31 : SpecVersion.V30);
+    }
+
+    public static ObjectMapper createYaml(SpecVersion specVersion) {
         YAMLFactory factory = YAMLFactory
                 .builder()
                 .disable(YAMLWriteFeature.WRITE_DOC_START_MARKER)
@@ -267,26 +291,50 @@ public class ObjectMapperFactory {
                 .enable(YAMLWriteFeature.ALWAYS_QUOTE_NUMBERS_AS_STRINGS)
                 .build();
 
-        return create(factory, openapi31);
+        return create(factory, specVersion);
     }
 
     public static ObjectMapper createJson31(TokenStreamFactory jsonFactory) {
-        return create(jsonFactory, true);
+        return create(jsonFactory, SpecVersion.V31);
     }
 
     public static ObjectMapper createJson31() {
-        return create(null, true);
+        return create(null, SpecVersion.V31);
     }
 
     public static ObjectMapper createYaml31(YAMLFactory yamlFactory) {
-        return create(yamlFactory, true);
+        return create(yamlFactory, SpecVersion.V31);
     }
 
     public static ObjectMapper createYaml31() {
-        return createYaml(true);
+        return createYaml(SpecVersion.V31);
     }
 
+    public static ObjectMapper createJson32(TokenStreamFactory jsonFactory) {
+        return create(jsonFactory, SpecVersion.V32);
+    }
+
+    public static ObjectMapper createJson32() {
+        return create(null, SpecVersion.V32);
+    }
+
+    public static ObjectMapper createYaml32(YAMLFactory yamlFactory) {
+        return create(yamlFactory, SpecVersion.V32);
+    }
+
+    public static ObjectMapper createYaml32() {
+        return createYaml(SpecVersion.V32);
+    }
+
+    /**
+     * @deprecated Use {@link #create(TokenStreamFactory, SpecVersion)} instead
+     */
+    @Deprecated
     public static ObjectMapper create(TokenStreamFactory jsonFactory, boolean openapi31) {
+        return create(jsonFactory, openapi31 ? SpecVersion.V31 : SpecVersion.V30);
+    }
+
+    public static ObjectMapper create(TokenStreamFactory jsonFactory, SpecVersion specVersion) {
         MapperBuilder<? extends ObjectMapper, ? extends MapperBuilder<?, ?>> mapperBuilder;
         if (jsonFactory instanceof JsonFactory factory) {
             mapperBuilder = JsonMapper.builder(factory);
@@ -301,57 +349,69 @@ public class ObjectMapperFactory {
         }
         applyJackson2Compatibility(mapperBuilder);
 
-        if (!openapi31) {
-            // handle ref schema serialization skipping all other props
-            mapperBuilder.addModule(new SimpleModule() {
-                @Override
-                public void setupModule(SetupContext context) {
-                    super.setupModule(context);
-                    context.addSerializerModifier(new ValueSerializerModifier() {
-                        @Override
-                        public ValueSerializer<?> modifySerializer(
-                                SerializationConfig config, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
-                            if (Schema.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new SchemaSerializer((ValueSerializer<Object>) serializer);
-                            } else if (MediaType.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new MediaTypeSerializer((ValueSerializer<Object>) serializer);
-                            } else if (Example.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new ExampleSerializer((ValueSerializer<Object>) serializer);
+        switch (specVersion) {
+            case V30:
+                // handle ref schema serialization skipping all other props
+                mapperBuilder.addModule(new SimpleModule() {
+                    @Override
+                    public void setupModule(SetupContext context) {
+                        super.setupModule(context);
+                        context.addSerializerModifier(new ValueSerializerModifier() {
+                            @Override
+                            public ValueSerializer<?> modifySerializer(
+                                    SerializationConfig config, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
+                                if (Schema.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new SchemaSerializer((ValueSerializer<Object>) serializer);
+                                } else if (MediaType.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new MediaTypeSerializer((ValueSerializer<Object>) serializer, specVersion);
+                                } else if (Example.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new ExampleSerializer((ValueSerializer<Object>) serializer, specVersion);
+                                }
+                                return serializer;
                             }
-                            return serializer;
-                        }
-                    });
-                }
-            });
-        } else {
-            mapperBuilder.addModule(new SimpleModule() {
-                @Override
-                public void setupModule(SetupContext context) {
-                    super.setupModule(context);
-                    context.addSerializerModifier(new ValueSerializerModifier() {
-                        @Override
-                        public ValueSerializer<?> modifySerializer(
-                                SerializationConfig config, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
-                            if (Schema.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new Schema31Serializer((ValueSerializer<Object>) serializer);
-                            } else if (MediaType.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new MediaTypeSerializer((ValueSerializer<Object>) serializer);
-                            } else if (Example.class.isAssignableFrom(desc.getBeanClass())) {
-                                return new ExampleSerializer((ValueSerializer<Object>) serializer);
+                        });
+                    }
+                });
+                break;
+            case V31:
+            case V32:
+                mapperBuilder.addModule(new SimpleModule() {
+                    @Override
+                    public void setupModule(SetupContext context) {
+                        super.setupModule(context);
+                        context.addSerializerModifier(new ValueSerializerModifier() {
+                            @Override
+                            public ValueSerializer<?> modifySerializer(
+                                    SerializationConfig config, BeanDescription.Supplier desc, ValueSerializer<?> serializer) {
+                                if (Schema.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new Schema31Serializer((ValueSerializer<Object>) serializer);
+                                } else if (MediaType.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new MediaTypeSerializer((ValueSerializer<Object>) serializer, specVersion);
+                                } else if (Example.class.isAssignableFrom(desc.getBeanClass())) {
+                                    return new ExampleSerializer((ValueSerializer<Object>) serializer, specVersion);
+                                }
+                                return serializer;
                             }
-                            return serializer;
-                        }
-                    });
-                }
-            });
+                        });
+                    }
+                });
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown specVersion: " + specVersion);
         }
 
-        if (!openapi31) {
-            JacksonModule deserializerModule = new DeserializationModule();
-            mapperBuilder.addModule(deserializerModule);
-        } else {
-            JacksonModule deserializerModule = new DeserializationModule31();
-            mapperBuilder.addModule(deserializerModule);
+        switch (specVersion) {
+            case V30:
+                mapperBuilder.addModule(new DeserializationModule());
+                break;
+            case V31:
+                mapperBuilder.addModule(new DeserializationModule31());
+                break;
+            case V32:
+                mapperBuilder.addModule(new DeserializationModule32());
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown specVersion: " + specVersion);
         }
 
         Map<Class<?>, Class<?>> sourceMixins = new LinkedHashMap<>();
@@ -368,7 +428,7 @@ public class ObjectMapperFactory {
         sourceMixins.put(OAuthFlow.class, ExtensionsMixin.class);
         sourceMixins.put(OAuthFlows.class, ExtensionsMixin.class);
         sourceMixins.put(Operation.class, OperationMixin.class);
-        sourceMixins.put(PathItem.class, ExtensionsMixin.class);
+        sourceMixins.put(PathItem.class, PathItemMixin.class);
         sourceMixins.put(Paths.class, ExtensionsMixin.class);
         sourceMixins.put(Scopes.class, ExtensionsMixin.class);
         sourceMixins.put(Server.class, ExtensionsMixin.class);
@@ -384,32 +444,73 @@ public class ObjectMapperFactory {
         sourceMixins.put(Callback.class, ExtensionsMixin.class);
 
 
-        if (!openapi31) {
-            sourceMixins.put(Schema.class, SchemaMixin.class);
-            sourceMixins.put(DateSchema.class, DateSchemaMixin.class);
-            sourceMixins.put(Components.class, ComponentsMixin.class);
-            sourceMixins.put(Info.class, InfoMixin.class);
-            sourceMixins.put(License.class, LicenseMixin.class);
-            sourceMixins.put(OpenAPI.class, OpenAPIMixin.class);
-            sourceMixins.put(Discriminator.class, DiscriminatorMixin.class);
-        } else {
-            sourceMixins.put(Info.class, ExtensionsMixin.class);
-            sourceMixins.put(Schema.class, Schema31Mixin.class);
-            sourceMixins.put(Components.class, Components31Mixin.class);
-            sourceMixins.put(OpenAPI.class, OpenAPI31Mixin.class);
-            sourceMixins.put(DateSchema.class, DateSchemaMixin.class);
-            sourceMixins.put(Discriminator.class, Discriminator31Mixin.class);
+        switch (specVersion) {
+            case V30:
+                sourceMixins.put(Schema.class, SchemaMixin.class);
+                sourceMixins.put(DateSchema.class, DateSchemaMixin.class);
+                sourceMixins.put(Components.class, ComponentsMixin.class);
+                sourceMixins.put(Info.class, InfoMixin.class);
+                sourceMixins.put(License.class, LicenseMixin.class);
+                sourceMixins.put(OpenAPI.class, OpenAPIMixin.class);
+                sourceMixins.put(Discriminator.class, DiscriminatorMixin.class);
+                // hide fixed fields introduced by OpenAPI 3.2
+                sourceMixins.put(Server.class, Server30Mixin.class);
+                sourceMixins.put(Tag.class, Tag30Mixin.class);
+                sourceMixins.put(ApiResponse.class, ApiResponse30Mixin.class);
+                sourceMixins.put(Example.class, Example30Mixin.class);
+                sourceMixins.put(MediaType.class, MediaType30Mixin.class);
+                sourceMixins.put(SecurityScheme.class, SecurityScheme30Mixin.class);
+                sourceMixins.put(OAuthFlows.class, OAuthFlows30Mixin.class);
+                sourceMixins.put(OAuthFlow.class, OAuthFlow30Mixin.class);
+                sourceMixins.put(XML.class, XML30Mixin.class);
+                sourceMixins.put(Encoding.class, Encoding30Mixin.class);
+                break;
+            case V31:
+            case V32:
+                sourceMixins.put(Info.class, ExtensionsMixin.class);
+                sourceMixins.put(Schema.class, Schema31Mixin.class);
+                sourceMixins.put(DateSchema.class, DateSchemaMixin.class);
+                sourceMixins.put(Discriminator.class, Discriminator31Mixin.class);
+                if (specVersion == SpecVersion.V31) {
+                    sourceMixins.put(Components.class, Components31Mixin.class);
+                    sourceMixins.put(OpenAPI.class, OpenAPI31Mixin.class);
+                    // hide fixed fields introduced by OpenAPI 3.2
+                    sourceMixins.put(Server.class, Server30Mixin.class);
+                    sourceMixins.put(Tag.class, Tag30Mixin.class);
+                    sourceMixins.put(ApiResponse.class, ApiResponse30Mixin.class);
+                    sourceMixins.put(Example.class, Example30Mixin.class);
+                    sourceMixins.put(MediaType.class, MediaType30Mixin.class);
+                    sourceMixins.put(SecurityScheme.class, SecurityScheme30Mixin.class);
+                    sourceMixins.put(OAuthFlows.class, OAuthFlows30Mixin.class);
+                    sourceMixins.put(OAuthFlow.class, OAuthFlow30Mixin.class);
+                    sourceMixins.put(XML.class, XML30Mixin.class);
+                    sourceMixins.put(Encoding.class, Encoding30Mixin.class);
+                }
+                if (specVersion == SpecVersion.V32) {
+                    // '$self' is a fixed OpenAPI field as of 3.2, so it is not ignored here
+                    sourceMixins.put(OpenAPI.class, OpenAPI32Mixin.class);
+                    // 'mediaTypes' is a fixed Components field as of 3.2, so it is not ignored here
+                    sourceMixins.put(Components.class, Components32Mixin.class);
+                    // 'query' is a fixed Path Item field as of 3.2, so it is not ignored here
+                    sourceMixins.put(PathItem.class, PathItem32Mixin.class);
+                    // 'defaultMapping' is a fixed Discriminator field as of 3.2
+                    sourceMixins.put(Discriminator.class, Discriminator32Mixin.class);
+                }
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown specVersion: " + specVersion);
         }
         mapperBuilder.addMixIns(sourceMixins);
         configureSwaggerPolicy(mapperBuilder);
         configureSwaggerOutput(mapperBuilder);
 
-        applyCustomizers(mapperBuilder, targetFor(jsonFactory, openapi31));
+        applyCustomizers(mapperBuilder, targetFor(jsonFactory, specVersion));
         return mapperBuilder.build();
     }
 
-    private static MapperTarget targetFor(TokenStreamFactory factory, boolean openapi31) {
+    private static MapperTarget targetFor(TokenStreamFactory factory, SpecVersion specVersion) {
         boolean yaml = factory instanceof YAMLFactory;
+        boolean openapi31 = specVersion != SpecVersion.V30;
         if (yaml) {
             return openapi31 ? MapperTarget.YAML31 : MapperTarget.YAML;
         }
@@ -427,35 +528,36 @@ public class ObjectMapperFactory {
         Map<Class<?>, Class<?>> sourceMixins = new LinkedHashMap<>();
 
         sourceMixins.put(ApiResponses.class, ExtensionsMixin.class);
-        sourceMixins.put(ApiResponse.class, ExtensionsMixin.class);
+        sourceMixins.put(ApiResponse.class, ApiResponse30Mixin.class);
         sourceMixins.put(Callback.class, ExtensionsMixin.class);
         sourceMixins.put(Components.class, ComponentsMixin.class);
         sourceMixins.put(Contact.class, ExtensionsMixin.class);
-        sourceMixins.put(Encoding.class, ExtensionsMixin.class);
+        sourceMixins.put(Discriminator.class, DiscriminatorMixin.class);
+        sourceMixins.put(Encoding.class, Encoding30Mixin.class);
         sourceMixins.put(EncodingProperty.class, ExtensionsMixin.class);
-        sourceMixins.put(Example.class, ExampleMixin.class);
+        sourceMixins.put(Example.class, Example30Mixin.class);
         sourceMixins.put(ExternalDocumentation.class, ExtensionsMixin.class);
         sourceMixins.put(Header.class, ExtensionsMixin.class);
         sourceMixins.put(Info.class, ExtensionsMixin.class);
         sourceMixins.put(License.class, ExtensionsMixin.class);
         sourceMixins.put(Link.class, ExtensionsMixin.class);
         sourceMixins.put(LinkParameter.class, ExtensionsMixin.class);
-        sourceMixins.put(MediaType.class, MediaTypeMixin.class);
-        sourceMixins.put(OAuthFlow.class, ExtensionsMixin.class);
-        sourceMixins.put(OAuthFlows.class, ExtensionsMixin.class);
+        sourceMixins.put(MediaType.class, MediaType30Mixin.class);
+        sourceMixins.put(OAuthFlow.class, OAuthFlow30Mixin.class);
+        sourceMixins.put(OAuthFlows.class, OAuthFlows30Mixin.class);
         sourceMixins.put(OpenAPI.class, OpenAPIMixin.class);
         sourceMixins.put(Operation.class, OperationMixin.class);
         sourceMixins.put(Parameter.class, ExtensionsMixin.class);
-        sourceMixins.put(PathItem.class, ExtensionsMixin.class);
+        sourceMixins.put(PathItem.class, PathItemMixin.class);
         sourceMixins.put(Paths.class, ExtensionsMixin.class);
         sourceMixins.put(RequestBody.class, ExtensionsMixin.class);
         sourceMixins.put(Scopes.class, ExtensionsMixin.class);
-        sourceMixins.put(SecurityScheme.class, ExtensionsMixin.class);
-        sourceMixins.put(Server.class, ExtensionsMixin.class);
+        sourceMixins.put(SecurityScheme.class, SecurityScheme30Mixin.class);
+        sourceMixins.put(Server.class, Server30Mixin.class);
         sourceMixins.put(ServerVariable.class, ExtensionsMixin.class);
         sourceMixins.put(ServerVariables.class, ExtensionsMixin.class);
-        sourceMixins.put(Tag.class, ExtensionsMixin.class);
-        sourceMixins.put(XML.class, ExtensionsMixin.class);
+        sourceMixins.put(Tag.class, Tag30Mixin.class);
+        sourceMixins.put(XML.class, XML30Mixin.class);
 
         sourceMixins.put(Schema.class, SchemaConverterMixin.class);
         builder.addMixIns(sourceMixins);

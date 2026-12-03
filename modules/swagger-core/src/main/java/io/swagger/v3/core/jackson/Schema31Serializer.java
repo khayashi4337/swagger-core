@@ -32,8 +32,9 @@ public class Schema31Serializer extends ValueSerializer<Schema> {
 
         boolean hasNullExample = value.getExampleSetFlag() && value.getExample() == null;
         boolean hasNullDefault = value.getDefaultSetFlag() && value.getDefault() == null;
+        boolean hasNullConst = value.getConstSetFlag() && value.getConst() == null;
 
-        if (hasNullExample || hasNullDefault) {
+        if (hasNullExample || hasNullDefault || hasNullConst) {
             jgen.writeStartObject();
             defaultSerializer.unwrappingSerializer(null).serialize(value, jgen, provider);
             if (hasNullExample) {
@@ -41,6 +42,9 @@ public class Schema31Serializer extends ValueSerializer<Schema> {
             }
             if (hasNullDefault) {
                 jgen.writeNullProperty("default");
+            }
+            if (hasNullConst) {
+                jgen.writeNullProperty("const");
             }
             jgen.writeEndObject();
         } else {
