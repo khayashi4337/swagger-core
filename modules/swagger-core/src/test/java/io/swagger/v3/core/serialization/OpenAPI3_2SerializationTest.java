@@ -752,7 +752,7 @@ public class OpenAPI3_2SerializationTest {
         // the V30 encoding map itself stays, but the nested 3.2 fields must be gone
         tools.jackson.databind.JsonNode tree =
                 io.swagger.v3.core.util.ObjectMapperFactory.createJsonConverter().readTree(out);
-        assertTrue(tree.at("/encoding/named").isContainerNode() || !tree.at("/encoding/named").isMissingNode(),
+        assertTrue(tree.at("/encoding/named").isContainer() || !tree.at("/encoding/named").isMissingNode(),
                 "converter must keep the MediaType.encoding entry: " + out);
         assertTrue(tree.at("/encoding/named/encoding").isMissingNode(),
                 "converter must drop nested Encoding.encoding: " + out);

@@ -1,13 +1,13 @@
-package io.swagger.v3.jaxrs2;
+package io.swagger.v3.rest;
 
 import io.swagger.v3.core.util.Json;
 import io.swagger.v3.core.util.Json31;
 import io.swagger.v3.core.util.Yaml;
 import io.swagger.v3.core.util.Yaml31;
-import io.swagger.v3.jaxrs2.resources.PurgeMethodResource;
-import io.swagger.v3.jaxrs2.resources.QueryMethodResource;
-import io.swagger.v3.jaxrs2.resources.QueryStringParamResource;
-import io.swagger.v3.jaxrs2.resources.QueryStringScopedResource;
+import io.swagger.v3.rest.resources.PurgeMethodResource;
+import io.swagger.v3.rest.resources.QueryMethodResource;
+import io.swagger.v3.rest.resources.QueryStringParamResource;
+import io.swagger.v3.rest.resources.QueryStringScopedResource;
 import io.swagger.v3.oas.integration.SwaggerConfiguration;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.PathItem;

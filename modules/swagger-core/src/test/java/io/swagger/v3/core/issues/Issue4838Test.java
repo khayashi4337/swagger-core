@@ -8,7 +8,6 @@ import io.swagger.v3.core.util.Json;
 import io.swagger.v3.core.util.Json31;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.models.SpecVersion;
-import org.checkerframework.checker.nullness.qual.NonNull;
 import org.testng.annotations.Test;
 
 import java.math.BigDecimal;
@@ -148,7 +147,7 @@ public class Issue4838Test {
         assertNull(nullableBooleanField.getDefault());
     }
 
-    private static @NonNull ModelConverterContextImpl getModelConverterContext(SpecVersion specVersion) {
+    private static ModelConverterContextImpl getModelConverterContext(SpecVersion specVersion) {
         final ModelResolver modelResolver = new ModelResolver(specVersion.equals(SpecVersion.V31) ? Json31.mapper() : Json.mapper());
         Configuration configuration = new Configuration();
         configuration.setOpenAPI31(specVersion.equals(SpecVersion.V31));

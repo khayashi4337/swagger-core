@@ -1,10 +1,10 @@
-package io.swagger.v3.jaxrs2.resources;
+package io.swagger.v3.rest.resources;
 
 import io.swagger.v3.oas.annotations.Operation;
 
-import javax.ws.rs.Path;
-import javax.ws.rs.Produces;
-import javax.ws.rs.core.Response;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.Response;
 
 @Path("/pets")
 public class QueryMethodResource {

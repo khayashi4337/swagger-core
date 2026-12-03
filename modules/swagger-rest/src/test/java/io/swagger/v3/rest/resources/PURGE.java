@@ -1,6 +1,6 @@
-package io.swagger.v3.jaxrs2.resources;
+package io.swagger.v3.rest.resources;
 
-import javax.ws.rs.HttpMethod;
+import jakarta.ws.rs.HttpMethod;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
