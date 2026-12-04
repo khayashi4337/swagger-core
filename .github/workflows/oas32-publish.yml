@@ -19,25 +19,10 @@ jobs:
       - name: Compute date-based version
         id: ver
         run: |
-          CURRENT=$(python3 -c "
-import xml.etree.ElementTree as ET
-t = ET.parse('pom.xml')
-r = t.getroot()
-ns = ''
-if r.tag.startswith('{'):
-    ns = r.tag.split('}')[0] + '}'
-v = r.find(f'{ns}version')
-if v is None:
-    v = r.find(f'{ns}parent/{ns}version')
-print(v.text.strip())
-")
+          CURRENT=$(python3 -c "import xml.etree.ElementTree as ET;r=ET.parse('pom.xml').getroot();ns=r.tag.split('}')[0]+'}' if r.tag.startswith('{') else '';v=r.find(ns+'version');v=v if v is not None else r.find(ns+'parent/'+ns+'version');print(v.text.strip())")
           BASE=$(echo "$CURRENT" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+-oas32)(\.[0-9]+)?$/\1/')
           TODAY=$(date +%Y%m%d)
-          VERSION="${BASE}.${TODAY}"
-          echo "base=$BASE" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "current=$CURRENT -> version=$VERSION"
-
+          echo "version=${BASE}.${TODAY}" >> "$GITHUB_OUTPUT"
       - name: Checkout maven repo
         uses: actions/checkout@v4
         with:
