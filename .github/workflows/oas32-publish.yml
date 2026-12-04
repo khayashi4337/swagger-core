@@ -19,7 +19,18 @@ jobs:
       - name: Compute date-based version
         id: ver
         run: |
-          CURRENT=$(mvn -q help:evaluate -Dexpression=project.version -DforceStdout --no-transfer-progress 2>/dev/null | tail -1)
+          CURRENT=$(python3 -c "
+import xml.etree.ElementTree as ET
+t = ET.parse('pom.xml')
+r = t.getroot()
+ns = ''
+if r.tag.startswith('{'):
+    ns = r.tag.split('}')[0] + '}'
+v = r.find(f'{ns}version')
+if v is None:
+    v = r.find(f'{ns}parent/{ns}version')
+print(v.text.strip())
+")
           BASE=$(echo "$CURRENT" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+-oas32)(\.[0-9]+)?$/\1/')
           TODAY=$(date +%Y%m%d)
           VERSION="${BASE}.${TODAY}"
@@ -51,15 +62,15 @@ jobs:
           fi
 
       - name: Set version
-        run: mvn -B versions:set -DnewVersion="${{ steps.coll.outputs.version }}" -DprocessAllModules --no-transfer-progress -q
+        run: mvn -B -Dmaven.wagon.http.retryHandler.count=5 versions:set -DnewVersion="${{ steps.coll.outputs.version }}" -DprocessAllModules --no-transfer-progress -q
 
       - name: Build with tests
-        run: mvn -B install --no-transfer-progress
+        run: mvn -B -Dmaven.wagon.http.retryHandler.count=5 install --no-transfer-progress
 
       - name: Deploy into maven repo clone
         run: |
           DEPLOY_DIR="$PWD/maven-repo"
-          mvn -B deploy -DskipTests --no-transfer-progress \
+          mvn -B -Dmaven.wagon.http.retryHandler.count=5 deploy -DskipTests --no-transfer-progress \
             -DaltDeploymentRepository=local::default::file://$DEPLOY_DIR
 
       - name: Commit and push maven repo
@@ -75,12 +86,11 @@ jobs:
           git commit -m "publish swagger-core ${{ steps.coll.outputs.version }}"
           git push origin main
 
-      - name: Trigger downstream springdoc rebuild
+      - name: Trigger downstream rebuilds
         if: success()
         run: |
-          gh api repos/khayashi4337/springdoc-openapi/dispatches \
-            -f event_type=dependency-updated \
-            -F "client_payload[dependency]=swagger-core" \
-            -F "client_payload[version]=${{ steps.coll.outputs.version }}"
+          for repo in springdoc-openapi swagger-parser; do
+            gh api "repos/khayashi4337/$repo/dispatches"               -f event_type=dependency-updated               -F "client_payload[dependency]=swagger-core"               -F "client_payload[version]=${{ steps.coll.outputs.version }}"
+          done
         env:
           GH_TOKEN: ${{ secrets.OAS32_PUBLISH_PAT }}
