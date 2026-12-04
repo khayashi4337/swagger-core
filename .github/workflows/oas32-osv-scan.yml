@@ -1,0 +1,69 @@
+name: oas32 OSV scan
+
+on:
+  schedule:
+    - cron: '0 0 * * 1'   # 毎週月曜 09:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Collect dependencies
+        run: |
+          mvn -B -q dependency:list -DoutputFile=deps.txt --no-transfer-progress -DskipTests -Dmaven.wagon.http.retryHandler.count=5 || true
+
+      - name: Scan with OSV
+        id: scan
+        run: |
+          python3 .github/scripts/osv-scan.py > scan-output.txt 2>&1 || true
+          cat scan-output.txt
+          FINDINGS=$(python3 -c "
+          import json
+          try:
+              data = json.load(open('osv-findings.json'))
+          except Exception:
+              data = []
+          runtime = [x for x in data if x.get('scope') not in ('test', 'provided')]
+          print(len(runtime))
+          ")
+          echo "runtime_findings=$FINDINGS" >> "$GITHUB_OUTPUT"
+
+      - name: Write summary
+        run: |
+          echo "# OSV scan result" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          cat scan-output.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open issue on runtime findings
+        if: steps.scan.outputs.runtime_findings != '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 -c "
+          import json
+          data = json.load(open('osv-findings.json'))
+          runtime = [x for x in data if x.get('scope') not in ('test', 'provided')]
+          lines = [f\"- [{x['severity']}] {x['dep']} {x['version']} -> {x['id']}: {x['summary']}\" for x in runtime]
+          body = 'OSV scan (weekly) found vulnerabilities in compile/runtime dependencies:\n\n' + '\n'.join(lines)
+          open('issue-body.md', 'w').write(body)
+          "
+          EXISTING=$(gh issue list --state open --label osv-scan --json number --jq '.[0].number' || true)
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body-file issue-body.md
+          else
+            gh issue create --title "OSV scan: vulnerabilities in runtime dependencies" --label osv-scan --body-file issue-body.md || gh issue create --title "OSV scan: vulnerabilities in runtime dependencies" --body-file issue-body.md
+          fi
