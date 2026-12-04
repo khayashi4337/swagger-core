@@ -55,7 +55,7 @@ jobs:
       - name: Deploy into maven repo clone
         run: |
           DEPLOY_DIR="$PWD/maven-repo"
-          mvn -B -Dmaven.wagon.http.retryHandler.count=5 deploy -DskipTests --no-transfer-progress \
+          mvn -B -Dmaven.wagon.http.retryHandler.count=5 deploy -DskipTests -DskipPublishing=true --no-transfer-progress \
             -DaltDeploymentRepository=local::default::file://$DEPLOY_DIR
 
       - name: Commit and push maven repo
