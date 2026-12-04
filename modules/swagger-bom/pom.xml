@@ -52,6 +52,12 @@
                 <artifactId>central-publishing-maven-plugin</artifactId>
                 <version>0.12.0</version>
                 <extensions>true</extensions>
+                <executions>
+                    <execution>
+                        <id>injected-central-publishing</id>
+                        <phase>none</phase>
+                    </execution>
+                </executions>
                 <configuration>
                     <publishingServerId>central</publishingServerId>
                     <autoPublish>true</autoPublish>
