@@ -1,0 +1,27 @@
+name: oas32 PR doctor
+
+on:
+  workflow_run:
+    workflows: ["oas32 PR test"]
+    types: [completed]
+
+permissions:
+  actions: write
+  pull-requests: write
+  contents: read
+
+jobs:
+  doctor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run PR doctor
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          PR_NUMBERS: ${{ join(github.event.workflow_run.pull_requests.*.number, ',') }}
+        run: python3 .github/scripts/pr-doctor.py
